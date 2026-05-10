@@ -39,6 +39,7 @@ def log_video(
     logger=None,
     n_frames=None,
     raw_dir=None,
+    separate_videos: bool = False,
 ):
     """
     take in video tensors in range [-1, 1] and log into wandb
@@ -66,6 +67,28 @@ def log_video(
     for observation_hat in observation_hats:
         observation_hat[:, context_frames] = observation_gt[:, context_frames]
 
+    if separate_videos:
+        # Save generated and ground-truth videos as separate wandb artifacts.
+        # Skips the side-by-side concat and the red-border annotations so the
+        # output format matches what unconditional / action-conditioned runs produce.
+        gen_np = (
+            np.clip(observation_hats[0].detach().cpu().numpy(), 0.0, 1.0) * 255
+        ).astype(np.uint8)
+        gt_np = (
+            np.clip(observation_gt.detach().cpu().numpy(), 0.0, 1.0) * 255
+        ).astype(np.uint8)
+        n_samples = len(gen_np)
+        for i in range(n_samples):
+            base = f"{namespace}/{prefix}_{i + indent}"
+            logger.log(
+                {
+                    f"{base}_gen": wandb.Video(gen_np[i], fps=4, caption="generated"),
+                    f"{base}_gt": wandb.Video(gt_np[i], fps=4, caption="ground truth"),
+                    "trainer/global_step": step,
+                }
+            )
+        return
+
     if raw_dir is not None:
         raw_dir = Path(raw_dir)
         raw_dir.mkdir(parents=True, exist_ok=True)
@@ -84,7 +107,7 @@ def log_video(
             imageio.mimwrite(
                 (raw_dir / f"{i + indent}") / "gen_preview.mp4",
                 frames,
-                fps=20,
+                fps=4,
                 macro_block_size=None,
             )
 
@@ -122,7 +145,7 @@ def log_video(
         caption = captions[i] if i < len(captions) else None
         logger.log(
             {
-                name: wandb.Video(video[i], fps=24, caption=caption),
+                name: wandb.Video(video[i], fps=4, caption=caption),
                 "trainer/global_step": step,
             }
         )

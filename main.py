@@ -60,9 +60,13 @@ def run_local(cfg: DictConfig):
     if is_rank_zero:
         print(cyan(f"Outputs will be saved to:"), output_dir)
         (output_dir.parents[1] / "latest-run").unlink(missing_ok=True)
-        (output_dir.parents[1] / "latest-run").symlink_to(
-            output_dir, target_is_directory=True
-        )
+        try:
+            (output_dir.parents[1] / "latest-run").symlink_to(
+                output_dir, target_is_directory=True
+            )
+        except OSError:
+            # Windows requires admin or Developer Mode for symlinks; skip the convenience pointer.
+            pass
 
     requeue = cfg.get("requeue", None)
     requeue_path = (

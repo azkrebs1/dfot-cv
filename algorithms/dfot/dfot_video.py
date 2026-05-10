@@ -780,6 +780,7 @@ class DFoTVideo(BasePytorchAlgo):
                     )
                 ),
                 captions=f"{task} | gt",
+                separate_videos=True,
             )
 
         self.num_logged_videos += batch_size

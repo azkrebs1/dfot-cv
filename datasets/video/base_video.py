@@ -188,6 +188,10 @@ class BaseVideoDataset(torch.utils.data.Dataset, ABC):
         """
         Load metadata from metadata_dir
         """
+        import sys, pathlib
+        if sys.platform == "win32":
+            # Metadata pickles authored on Linux contain PosixPath objects.
+            pathlib.PosixPath = pathlib.WindowsPath
         metadata = torch.load(
             self.metadata_dir / f"{self.split}.pt", weights_only=False
         )
@@ -518,6 +522,15 @@ class BaseAdvancedVideoDataset(BaseVideoDataset):
         video_metadata = self.metadata[video_idx]
         video_length = self.video_length(video_metadata)
         start_frame, end_frame = clip_idx, min(clip_idx + self.n_frames, video_length)
+
+        if self.split != "training":
+            clip_id = Path(video_metadata["video_paths"]).stem
+            sampled = list(range(start_frame, end_frame, self.frame_skip))
+            print(
+                f"[clip] dataloader_idx={idx} clip_id={clip_id} "
+                f"start={start_frame} end={end_frame} "
+                f"sampled_frames={sampled}"
+            )
 
         video, latent, cond = None, None, None
         if self.use_preprocessed_latents:
